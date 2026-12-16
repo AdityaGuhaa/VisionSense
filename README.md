@@ -6,7 +6,7 @@
 
 **VisionSense** is a real‑time multimodal perception system that combines **computer vision** and **vision‑language models (VLMs)** to transform raw visual input into meaningful natural‑language scene understanding.
 
-The project integrates **YOLOv8 object detection** with a **Vision‑Language Model (Qwen2.5‑VL running via llama.cpp)** to analyze live webcam frames and generate human‑readable descriptions of the scene.
+The project integrates **YOLO26 object detection** with a **Vision‑Language Model (Qwen2.5‑VL running via llama.cpp)** to analyze live webcam frames and generate human‑readable descriptions of the scene.
 
 Instead of only detecting objects, VisionSense aims to move toward **true scene understanding**, bridging the gap between **perception (seeing)** and **reasoning (understanding)**.
 
@@ -18,9 +18,9 @@ Instead of only detecting objects, VisionSense aims to move toward **true scene 
 
 Processes live webcam frames and performs object detection in real time.
 
-### Object Detection with YOLOv8
+### Object Detection with YOLO26
 
-Uses the **Ultralytics YOLOv8 model** to detect objects and generate bounding boxes.
+Uses the **Ultralytics YOLO26 model** to detect objects and generate bounding boxes.
 
 ### Vision‑Language Scene Understanding
 
@@ -35,7 +35,7 @@ Each component is separated into clean modules for maintainability and extensibi
 ```
 Camera → Frame Capture
       ↓
-YOLOv8 Object Detection
+YOLO26 Object Detection
       ↓
 Bounding Boxes + Labels
       ↓
@@ -85,7 +85,7 @@ VisionSense
 │   └── camera_stream.py        # Handles webcam capture & frame streaming
 │
 ├── models/
-│   ├── detector.py             # YOLOv8 object detection wrapper
+│   ├── detector.py             # YOLO26 object detection wrapper
 │   └── vlm.py                  # Vision‑Language model interface (spawns persistent llama-server)
 │
 ├── prompts/
@@ -95,6 +95,7 @@ VisionSense
 │   ├── drawing.py              # Bounding box and text visualization utilities
 │   └── fps.py                  # Real-time FPS calculation & display
 │
+├── environment.yml             # Conda environment (visionsense)
 └── requirements.txt
 ```
 
@@ -107,7 +108,7 @@ Handles real‑time frame capture from the webcam.
 Centralized settings for camera index, resolution, frame intervals, and UI window parameters.
 
 **detector.py**
-Runs YOLOv8 inference and extracts:
+Runs YOLO26 inference and extracts:
 * object labels
 * bounding boxes
 * detection confidence
@@ -135,25 +136,29 @@ git clone https://github.com/AdityaGuhaa/VisionSense.git
 cd VisionSense
 ```
 
-## Create a Virtual Environment
+## Create the Environment
+
+**With conda (recommended):**
+
+```bash
+conda env create -f environment.yml
+conda activate visionsense
+```
+
+**Or with a virtual environment:**
 
 ```bash
 python -m venv venv
 source venv/bin/activate      # Linux / Mac
 venv\Scripts\activate       # Windows
-```
-
-## Install Dependencies
-
-```bash
 pip install -r requirements.txt
 ```
 
 Typical dependencies include:
 
-* Python 3.9+
+* Python 3.10+
 * OpenCV
-* Ultralytics YOLOv8
+* Ultralytics YOLO26
 * NumPy
 * llama.cpp
 
@@ -161,30 +166,30 @@ Typical dependencies include:
 
 # Model Setup
 
-### 1. YOLOv8
-The base model file (`yolov8n.pt`) is downloaded automatically by Ultralytics or included directly in the root directory.
+### 1. YOLO26
+VisionSense uses **YOLO26n** (`models/yolo/yolo26n.pt`), which Ultralytics downloads automatically on first run. To use another size, such as the more accurate `yolo26s.pt`, change `YOLO_MODEL` in `config.py`. Detection runs on the GPU (CUDA, or Apple's GPU through MPS on Apple Silicon) and falls back to the CPU only when no GPU is available.
 
 ### 2. Vision‑Language Model (Qwen2.5‑VL)
 
 VisionSense uses **Qwen2.5‑VL‑3B‑Instruct** in GGUF format with `llama-server`.
 
-1. **Install and build `llama.cpp`** with CUDA support:
+1. **Install `llama.cpp`**:
+   * **macOS (Apple Silicon):** `brew install llama.cpp` (uses Metal automatically)
+   * **Linux with an NVIDIA GPU:** build it with CUDA support:
+     ```bash
+     git clone https://github.com/ggml-org/llama.cpp.git
+     cd llama.cpp
+     cmake -B build -DGGML_CUDA=ON
+     cmake --build build --config Release -j
+     ```
+2. **Download Model & Multimodal Projector (`mmproj`)** into `models/qwen_vl/` (about 3.3 GB in total):
    ```bash
-   git clone https://github.com/ggml-org/llama.cpp.git
-   cd llama.cpp
-   cmake -B build -DGGML_CUDA=ON
-   cmake --build build --config Release -j
-   ```
-2. **Download Model & Multimodal Projector (`mmproj`)**:
-   Create the directory `models/qwen_vl/` inside VisionSense and download the required weights:
-   ```bash
-   mkdir -p models/qwen_vl
    cd models/qwen_vl
-   wget https://huggingface.co/ggml-org/Qwen2.5-VL-3B-Instruct-GGUF/resolve/main/Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf
-   wget https://huggingface.co/ggml-org/Qwen2.5-VL-3B-Instruct-GGUF/resolve/main/mmproj-Qwen2.5-VL-3B-Instruct-f16.gguf
+   curl -LO https://huggingface.co/ggml-org/Qwen2.5-VL-3B-Instruct-GGUF/resolve/main/Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf
+   curl -LO https://huggingface.co/ggml-org/Qwen2.5-VL-3B-Instruct-GGUF/resolve/main/mmproj-Qwen2.5-VL-3B-Instruct-f16.gguf
    ```
-3. **Configure Paths**:
-   Ensure `self.cli_path` in `models/vlm.py` points to your built `llama-server` binary (e.g. `/path/to/llama.cpp/build/bin/llama-server`).
+3. **`llama-server` location**:
+   `config.py` uses the `llama-server` on your `PATH`, then `~/llama.cpp/build/bin/llama-server`. To use a different binary, set the `LLAMA_SERVER` environment variable.
 
 ---
 
@@ -196,10 +201,18 @@ Start the real‑time pipeline:
 python main.py
 ```
 
+Press **Esc** to quit. The server's output is written to `outputs/llama-server.log`.
+
+On macOS, the first run asks for camera access for your terminal app. If the wrong camera opens (an iPhone with Continuity Camera can take index 0), choose another one:
+
+```bash
+VISIONSENSE_CAMERA=1 python main.py
+```
+
 The system will:
 
 1. Open the webcam
-2. Detect objects using YOLOv8
+2. Detect objects using YOLO26
 3. Send the frame to the Vision‑Language Model
 4. Generate a natural language scene description
 
@@ -256,7 +269,7 @@ Useful for experimenting with **vision + language architectures**.
 
 * **Python**
 * **OpenCV**
-* **Ultralytics YOLOv8**
+* **Ultralytics YOLO26**
 * **Vision‑Language Models**
 * **llama.cpp**
 * **Computer Vision**

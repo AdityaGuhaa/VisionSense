@@ -1,0 +1,9 @@
+name: visionsense
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+      - opencv-python>=4.10
+      - ultralytics>=8.4.0  # 8.4.0 added YOLO26
